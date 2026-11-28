@@ -26,24 +26,24 @@ Any communication component (e.g. a radio component) that is intended for use wi
 The communication adapter interface protocol is designed to work alongside the framer status protocol and the com queue protocol to ensure that data messages do not overload a communication interface. These protocols are discussed below.
 
 ### 3.2.1 Communication Queue Protocol
-`Svc::ComQueue` queues messages until the communication adapter is ready to receive these messages. For each Fw::Success::SUCCESS message received, Svc::ComQueue will emit one message. Svc::ComQueue will not emit messages at any other time. This implies several things:
+`Svc::ComQueue` queues messages until the communication adapter is ready to receive these messages. For each `Fw::Success::SUCCESS` message received, Svc::ComQueue will emit one message. Svc::ComQueue will not emit messages at any other time. This implies several things:
 
-1. An initial Fw::Success::SUCCESS message must be sent to Svc::ComQueue to initiate data flow.
-2. A Fw::Success::SUCCESS must be eventually received in response to each message for data to continue to flow.
+1. An initial `Fw::Success::SUCCESS` message must be sent to `Svc::ComQueue` to initiate data flow.
+2. A `Fw::Success::SUCCESS` must be eventually received in response to each message for data to continue to flow.
 
 ### 3.2.2 Communication Framer Protocol
 Framing typically happens between `Svc::ComQueue` and a communications adapter. The action taken by this protocol is dependent on the number of framed messages (frames) sent to the communication adapter in response to each message received from `Svc::ComQueue`.
 
 The `Svc::FprimeFramer` implements the Framer status protocol by emitting a frame for each message received from `Svc::ComQueue`. Therefore, the Svc::FprimeFramer receives a status from the communication adapter on each sent frame and forwards it back to `Svc::ComQueue`. This allows the data flow to continue, or pause if the communication adapter is unable to receive more data.
 
-Framer implementations may choose to implement a different behavior. For example, a framer may choose to accept multiple messages from Svc::ComQueue and concatenate them in a single frame. In this case, the framer implementation must manage the flow of statuses accordingly. This is summarized in the table below.
+Framer implementations may choose to implement a different behavior. For example, a framer may choose to accept multiple messages from Svc::ComQueue and concatenate them in a single frame. In this case, the framer implementation must manage the flow of statuses accordingly. This is summarized in the table below:
 
 | Produced Frames | Action | Rationale |
 |-----------------|--------|-----------|
 | 0 | Send one `Fw::Success::SUCCESS` status | Data must continue to flow to produce a frame |
 | 1 | Pass through received status from ComQueue | Frame produced and communication adapter produces status |
 
-For HS-2, we will be utilizing the `Svc::Ccsds::SpacePacketFramer` and `Svc::Ccsds::SpacePacketDeframe`.
+For HS-2, we will make use of the default `ComCCSDS` subtopology alongside the CCSDS SDLS framing/deframing software components for encryption/decryption.
 
 ## 3.3 Ports
 The communication adapter interface is composed of five ports. These ports are used to transmit outgoing data through some communication hardware and receive incoming data from that same hardware. These ports share types with the ByteStreamDriver model for backwards compatibility:
@@ -65,6 +65,14 @@ Additionally, the `TmtcRadioManager` uses the `ByteStreamDriverClient` port inte
 |`drvReceiveIn`| Input | `Drv.ByteStreamData`| Receives data from UART driver to S-Band Transceiver|
 |`drvReceiveReturnOut`| Output | `Fw.BufferSend`| Returns ownership of buffer arriving on `drvReceiveIn`|
 |`drvSendOut`| Output | `Drv.ByteStreamSend`| Sends data to S-Band transceiver|
+
+## 3.4 Telemetry Tx Enable
+
+In order to support UNP12-91, the `TmtcRadioManager` will maintain a telemetry TX enable status managed by the `ComApplication` upon reception of a `SET_TX_ENABLE`. Upon `ComApplication` receiving a `SET_TX_ENABLE`, the following will take place:
+
+1. `ComApplication` invokes its `Com.EnableRadioManagerPort` to set the `TmtcRadioManager` telemtry TX enable status to the commanded telemtry TX enable status
+2. If commanded status is `false`, then `TmtcRadioManager` will issue a `Fw::FAILURE` to `ComQueue` to halt all framing and downlinking of telemetry.
+3. If the commanded status is `true`, then `TmtcRadioManager` will issue a `Fw::SUCCESS` to `ComQueue` to resume framing and downlinking of telemetry.
 
 ## 4. Notes
 - `TmtcRadioManager` is instantiated at the top-level topology (shared with `ComCcsds` subtopology); `CommsApplication` connects to it via the top-level topology wiring.
