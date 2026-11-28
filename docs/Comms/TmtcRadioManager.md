@@ -11,6 +11,7 @@
 | HS2-ESM-001 | TmtcRadioManager shall forward CCSDS Space Protocol telemetry packets over UART to the S-Band transceiver for downlink.  | Inspection |
 | HS2-ESM-002 | TmtcRadioManager shall forward CCSDS Space Protocol command packets received over UART to the `CommandDispatcher` for processing. | Inspection |
 | HS2-ESM-003| TmtcRadioManager shall maintain a status indicating the state of connection with the S-Band transceiver at all times | Inspection/Unit tests |
+|HS2-ESM-003 | TmtcRadioManager shall maintain a status indicating enable status of telemetry downlink managed by the `ComApplication` through an input port at all times | Inspection/Unit tests |
 
 ---
 
@@ -50,10 +51,11 @@ The communication adapter interface is composed of five ports. These ports are u
 | Port | Direction | Type | Purpose |
 |------|-----------|------|---------|
 |`dataIn`| Input | `Svc.ComDataWithContext`| Data to be sent on wire (coming in to component) |
-|`dataOut`| Output | `Svc.ComDataWithContext` | Data received from the wire (going out of component)|
-|`comStatusOut`| Output | `Fw.SuccessCondition` | Status of last transmission (required for data flow)|
-|`dataReturnOut`| Output | `Svc.ComDataWithContext`| Port returning ownership of data that came in on dataIn|
-|`dataReturnIn` | Input | `Svc.ComDataWithContext` | Port receiving back ownership of buffer sent out on dataOut|
+|`dataOut`| Output | `Svc.ComDataWithContext` | Data received from the wire (going out of component) |
+|`comStatusOut`| Output | `Fw.SuccessCondition` | Status of last transmission (required for data flow) |
+|`dataReturnOut`| Output | `Svc.ComDataWithContext`| Port returning ownership of data that came in on dataIn |
+|`dataReturnIn` | Input | `Svc.ComDataWithContext` | Port receiving back ownership of buffer sent out on dataOut |
+|`enableRadioManager` | Input | `Com.EnableRadioManagerPort` | Enable/disable `TmtcRadioManager` telemetry downlink based on UNP12-91. This port will only be invoked during a `UPDATE_TX_ENABLE` command sent by the ground to `ComApplication` |
 
 Additionally, the `TmtcRadioManager` uses the `ByteStreamDriverClient` port interface to communicate over UART with the S-Band transciever as described in the table below:
 

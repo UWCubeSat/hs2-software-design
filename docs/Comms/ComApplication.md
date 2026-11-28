@@ -73,6 +73,7 @@ This mode will be commanded by the `SatStateMachine`, but the ground operators c
 | `logOut` | Output | `Fw.Log` | Event logging |
 | `tlmOut` | Output | `Fw.Tlm` | Telemetry (current mode) that will be used in SOH packets |
 | `configureGroupRate` | Output | `Svc.ConfigureGroupRate`| Configure rate at which certain telemetry sections are transmitted as per the `Svc.TlmPacketizer` component |
+|`enableRadioManager` | Output | `Com.EnableRadioManagerPort` | Enable/disable `TmtcRadioManager` telemetry downlink based on UNP12-91. This port will only be called during a `UPDATE_TX_ENABLE` command sent by the ground |
 ---
 
 ### 3.4 ComApplication Telemetry
@@ -99,7 +100,7 @@ The following events will be emitted by the `ComApplication`:
 | Command Name | Parameters | Description | Postcondition |
 |--------------|------------|-------------|--------------------|
 | SET_DOWNLINK_MODE | downlink_mode: `Com.Mode` | Sets the current downlink mode to `downlink_mode` | `ComApplication.downlink_mode` will be changed to `downlink_mode` and `TlmPacketizer` will have telemetry section rates updated as per `ComApplication 3.2` |
-| UPDATE_TX_ENABLE | new_tx_enable: `BOOL` | Updates current tx enable value to `new_tx_enable` | `ComApplication.tx_enable` will be changed to `new_tx_enable`. If `new_tx_enable` is `false`, all tlm transmission is halted. Telemtry TX can only start if ground operators send an `UPDATE_TX_ENABLE` with `new_tx_enable` set to `true` as per UNP12-91 |
+| UPDATE_TX_ENABLE | new_tx_enable: `BOOL` | Updates current tx enable value to `new_tx_enable` | `ComApplication.tx_enable` will be changed to `new_tx_enable`. If `new_tx_enable` is `false`, all tlm transmission is halted and `TmtcRadioManager` will send a `Fw::FAILURE` to the `ComQueue` to halt telemetry framing. Telemtry TX can only start if ground operators send an `UPDATE_TX_ENABLE` with `new_tx_enable` set to `true` as per UNP12-91 |
 
 ## 4. State Machine
 
