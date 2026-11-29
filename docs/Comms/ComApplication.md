@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-`ComApplication` is the Layer 3 Active component for the Comms subtopology. It manages the EnduroSat S-band radio operating mode, switching between `BEACON` to transmit real-time SOH telemetry at 1Hz, `STANDARD_DOWNLINK` mode to transmit all real-time telemetry including payload experiment data, `STORED_PLAYBACK` mode to downlink stored and real-time SOH telemetry concurrently, and `NO_DOWNLINK` to cease transmission upon command.
+`ComApplication` is the Layer 3 Active component for the Comms subtopology. It manages the EnduroSat S-band radio operating mode, switching between `BEACON` to transmit real-time SOH telemetry at 1Hz and `STANDARD_DOWNLINK` mode to transmit all real-time telemetry including payload experiment data.
 
 ---
 
@@ -17,13 +17,9 @@
 |----|-------------|--------------|
 | HS2-COM-001 | ComApplication shall activate `BEACON` downlink mode when commanded by `SatStateMachine` | Inspection |
 | HS2-COM-002 | ComApplication shall activate `STANDARD_DOWNLINK` downlink mode when commanded by `SatStateMachine` | Inspection |
-| HS2-COM-003 | ComApplication shall activate `STORED_PLAYBACK` downlink mode only when commanded | Inspection |
 | HS2-COM-004 | ComApplication shall respond to health ping within the required deadline | Inspection |
-| HS2-COM-005 | ComApplication shall enable the transmission of stored telemetry along with real-time telemetry when `STORED_PLAYBACK` downlink mode is activated | Inspection |
 | HS2-COM-006 | ComApplication shall enable the transmission of SOH telemetry only at a 1Hz rate when `BEACON` downlink mode is activated | Inspection |
 | HS2-COM-007 | ComApplication shall enable the transmission of all real-time telemetry when `STANDARD_DOWNLINK` downlink mode is activated | Inspection |
-| HS2-COM-008| ComApplication shall disable all transmission when `NO_DOWNLINK` mode is actived | Inspection |
-
 ---
 
 ## 3. Design
@@ -44,7 +40,7 @@ Mode enum (owned by this component's module):
 
 ```fpp
 module Com {
-    enum Mode { BEACON, STANDARD_DOWNLINK, STORED_PLAYBACK, NO_DOWNLINK }
+    enum Mode { BEACON, STANDARD_DOWNLINK}
 }
 ```
 
@@ -64,21 +60,7 @@ During this mode, all real-time telemetry shall be downlinked to the ground stat
 
 This mode will set all packets, except SOH, in the `TlmPacketizer` to have a `RateLogic` of `ON_CHANGE_MIN`.
 
-This mode will be commanded by the `SatStateMachine`, but the ground operators can set this through the `SET_DOWNLINK_MODE` command.
-
-#### 3.2.3 `STORED_PLAYBACK` mode
-
-During this mode, all stored telemetry, which includes payload experiment data, will be downlinked to the ground station. The priority in this mode is to downlink images and payload data captured during experiments. Real-time SOH telemetry will be downlinked at a rate of 1 Hz.
-
-This mode will set SOH telemetry in the `TlmPacketizer` to have a `RateLogic` of `EVERY_MAX` to ensure stored telemetry is given priority. The `Svc::DpCatalog` component can be used to downlink generated data products (such as images and stored telemetry) that exist within a specified set of directories.
-
-This mode will be commanded by the ground operators through the `SET_DOWNLINK_MODE` command.
-
-#### 3.2.4 `NO_DOWNLINK` mode
-
-During this mode, nothing will be transmitted from the satellite. Refer to requirement `UNP12-91` within the RVM.
-
-This mode will be commanded by the ground operators through the `SET_DOWNLINK_MODE` command.
+This mode will be commanded by the `SatStateMachine`, but the ground operators can override this through the `SET_DOWNLINK_MODE` command.
 
 ### 3.3 Ports
 
@@ -91,6 +73,7 @@ This mode will be commanded by the ground operators through the `SET_DOWNLINK_MO
 | `logOut` | Output | `Fw.Log` | Event logging |
 | `tlmOut` | Output | `Fw.Tlm` | Telemetry (current mode) that will be used in SOH packets |
 | `configureGroupRate` | Output | `Svc.ConfigureGroupRate`| Configure rate at which certain telemetry sections are transmitted as per the `Svc.TlmPacketizer` component |
+|`enableRadioManager` | Output | `Com.EnableRadioManagerPort` | Enable/disable `TmtcRadioManager` telemetry downlink based on UNP12-91. This port will only be called during a `UPDATE_TX_ENABLE` command sent by the ground |
 ---
 
 ### 3.4 ComApplication Telemetry
@@ -98,7 +81,8 @@ The following telemetry will be used for the `ComApplication`:
 
 | Mnemonic | Type | Description |
 |----------|------|-------------|
-| `downlink_mode` | `Comms.Mode` | Downlink mode that will be set by `SatStateMachine`. Can be one of the following values: `BEACON`, `STORED_PLAYBACK`, `STANDARD_DOWNLINK`, or `NO_DOWNLINK` |
+| `downlink_mode` | `Comms.Mode` | Downlink mode that will be set by `SatStateMachine`. Can be one of the following values: `BEACON`, `STANDARD_DOWNLINK` |
+|`tx_enabled` | `BOOL` | Denotes whether TLM Tx is enabled for HS-2. Can be true or false. `TLMPacketizer` will not transmit telemetry if `tx_enabled` is false. Required as per UNP12-91 and can only be updated by ground operators |
 
 ---
 
@@ -108,6 +92,7 @@ The following events will be emitted by the `ComApplication`:
 |------------|----------------|-------------|
 | DownlinkModeUpdateCmd | COMMAND | Emitted when ComApplication processes a command from the ground to update downlink mode |
 | DownlinkModeSatStateUpdate | ACTIVITY_HI | Emitted when `SatStateMachine` updates the link mode through the `modeIn` input port |
+|TxEnableUpdate | ACTIVITY_HI | Emitted when `tx_enable` field is changed by the ground |
 
 ---
 
@@ -115,24 +100,19 @@ The following events will be emitted by the `ComApplication`:
 | Command Name | Parameters | Description | Postcondition |
 |--------------|------------|-------------|--------------------|
 | SET_DOWNLINK_MODE | downlink_mode: `Com.Mode` | Sets the current downlink mode to `downlink_mode` | `ComApplication.downlink_mode` will be changed to `downlink_mode` and `TlmPacketizer` will have telemetry section rates updated as per `ComApplication 3.2` |
+| UPDATE_TX_ENABLE | new_tx_enable: `BOOL` | Updates current tx enable value to `new_tx_enable` | `ComApplication.tx_enable` will be changed to `new_tx_enable`. If `new_tx_enable` is `false`, all tlm transmission is halted and `TmtcRadioManager` will send a `Fw::FAILURE` to the `ComQueue` to halt telemetry framing. Telemtry TX can only start if ground operators send an `UPDATE_TX_ENABLE` with `new_tx_enable` set to `true` as per UNP12-91 |
 
 ## 4. State Machine
 
-`ComApplication` uses a hierarchical F' state machine with the following states: `BEACON`, `STORED_PLAYBACK`, `STANDARD_DOWNLINK`, `NO_DOWNLINK`. All states will only be commanded by the `SatStateMachine` as the `ComApplication` does not follow a traditional state-machine like a hardware-manager.
+`ComApplication` uses a hierarchical F' state machine with the following states: `BEACON`, `STANDARD_DOWNLINK`. States will only be commanded by the `SatStateMachine` as the `ComApplication` does not follow a traditional state-machine like a hardware-manager.
 
 ```
 
 BEACON
   entry: Set all packets, except SOH, in the `TlmPacketizer` to have a `RateLogic` of `SILENCED`. Set `downlinkMode` telemetry to be `BEACON`.
 
-STORED_PLAYBACK
-  entry: Set SOH telemetry in the `TlmPacketizer` to have a `RateLogic` of `EVERY_MAX`. Set `downlinkMode` telemetry to be `STORED_PLAYBACK`.
-
 STANDARD_DOWNLINK
   entry: set all packets, except SOH, in the `TlmPacketizer` to have a `RateLogic` of `ON_CHANGE_MIN`. Set `downlinkMode` telemetry to be `STANDARD_DOWNLINK`.
-
-NO_DOWNLINK
-  entry: Set all packets in `TlmPacketizer` to have a `RateLogic` of `SILENCED`. Set `downlinkMode` telemetry to `NO_DOWNLINK`.
 
 ```
 
@@ -257,7 +237,7 @@ The downlink and uplink data paths will utilize the F'-provided `ComCcsdsSdls` s
 ## 7. Notes
 
 - The `ComApplication` will be a part of another subtopology, titled [TBD], that also wraps the `ComCCSDS` framing subtopology and the `TmtcRadioManager` component.
-- `STANDARD_DOWNLINK` and `STORED_PLAYBACK` require `AdcsApplication` to be in `AntennaPointing` mode. `SatStateMachine` is responsible for commanding both simultaneously via the translation table. `ComApplication` does not check ADCS state directly.
+- `STANDARD_DOWNLINK` requires `AdcsApplication` to be in `AntennaPointing` mode. `SatStateMachine` is responsible for commanding both simultaneously via the translation table. `ComApplication` does not check ADCS state directly.
 - `TmtcRadioManager` interface to be defined during detailed design.  
 - The `TlmPacketizer` component gives the `ComApplication` capabilities to configure the rate at which certain packets are sent for the various operating modes.
 - For downlinking event, there are two log files to maintain: The first is for the last [TBD] minutes of events (refreshed/overwritten every [TBD] / 2 minutes) and the other which stores the last [TBD] minutes of events after the most recent `FATAL` exception. Ground can send commands to the `Svc::FileDownlink` component to retrieve these logs files held in non-volatile memory.
