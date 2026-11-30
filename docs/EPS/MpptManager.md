@@ -109,6 +109,77 @@ Fault handling is done by the per-tick flag read: `CHARGER_FLAG_1/2` and `FAULT_
 
 Reference: [FPP flat state machines](https://github.com/nasa/fpp/blob/main/docs/users-guide/Defining-State-Machines.adoc)
 
+### 4.1 Sequence Diagram
+
+One `rateGroup2` tick, showing the I2C traffic in each state-machine state, the dispatch of a queued ground command after the tick, and `EPSApplication` pulling the cached state on its own thread. Drawn from `FlightComputer/Components/MpptManager/` in HS2-CDH. The PNG in `images/` is rendered from this block with `mmdc` (`@mermaid-js/mermaid-cli`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant RG as rateGroup2<br/>«active» Svc.ActiveRateGroup (1 Hz)
+    participant CD as cmdDisp<br/>«active» Svc.CommandDispatcher
+    participant M as mpptManager<br/>«queued» Eps.MpptManager
+    participant I2C as i2cDriver<br/>«passive» Drv.LinuxI2cDriver
+    participant EV as eventLogger / tlmChan<br/>(CdhCore)
+    participant EPS as epsApplication<br/>«active» Eps.EPSApplication
+
+    opt ground command arrives between ticks
+        CD-)M: cmdIn: MPPT_SET_REG8(regAddr, mask)
+        Note over M: async command, queued until the next schedIn
+    end
+
+    RG->>+M: schedIn(context)
+    M->>M: stateMachine_sendSignal_tick()
+
+    alt state RESET
+        M-)EV: logOut: IcReset
+        M->>+I2C: busWrite(0x6A, [POW_PATH_REV_CONT 0x19, REG_RST 0x80])
+        I2C-->>-M: I2cStatus
+        Note over M: CHECK_RESET: busOk → WAIT_RESET, else BusError → RESET
+    else state WAIT_RESET
+        Note over M: settling tick, no bus traffic → CONFIGURE
+    else state CONFIGURE
+        M->>+I2C: busWrite(0x6A, [ADC_CONT 0x2B, 0x80])
+        I2C-->>-M: I2cStatus
+        opt I2C_OK
+            M-)EV: logOut: IcRunning
+        end
+        Note over M: CHECK_CONFIGURE: busOk → RUN, else BusError → RESET
+    else state RUN
+        loop 11 registers: VBAT/IBAT/VAC/IAC/VFB/TS_ADC, CHARGER_STATUS_1, CHARGER_FLAG_1/2, FAULT_STATUS, FAULT_FLAG
+            M->>+I2C: busWriteRead(0x6A, [reg], read 1 or 2 bytes)
+            I2C-->>-M: I2cStatus + bytes
+            Note over M: stops at the first non-OK status
+        end
+        alt all reads I2C_OK
+            M->>M: lock(), m_batteryState = BatteryState(...), unLock()
+            M-)EV: tlmOut: VBATT_MV, IBATT_RAW, VAC_MV, IAC_MA, CHARGING_STATE
+            opt FAULT_FLAG != 0
+                M-)EV: logOut: AbnormalFlags (WARNING_HI, throttled)
+            end
+            Note over M: CHECK_RUN: busOk → RUN
+        else bus error
+            M-)EV: logOut: BusError(status) (WARNING_HI, throttled)
+            Note over M: CHECK_RUN → RESET (self-heal)
+        end
+    end
+
+    loop doDispatch() until queue empty (max DISPATCH_BUDGET = 20)
+        Note over M: queued MPPT_SET_REG8 runs here (read-modify-write)
+        M->>+I2C: busWriteRead(0x6A, [reg], read 1 byte)
+        I2C-->>-M: I2cStatus + current value
+        M->>+I2C: busWrite(0x6A, [reg, current | mask])
+        I2C-->>-M: I2cStatus
+        M-)EV: logOut: Register8Written (or Register8WriteError)
+        M-)CD: cmdResponseOut: OK (or EXECUTION_ERROR)
+    end
+    M-->>-RG: return
+
+    Note over EPS,M: independently, on epsApplication's own 1 Hz tick (its thread)
+    EPS->>+M: batteryStateGet() «guarded»
+    M-->>-EPS: BatteryState (cached copy from the last RUN tick)
+```
+
 ---
 
 ## 5. Notes
