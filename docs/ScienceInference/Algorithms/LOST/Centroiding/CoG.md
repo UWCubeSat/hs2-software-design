@@ -42,5 +42,8 @@ Instances of `CoG` may be passed the following flags when run from the command l
 ## Libraries
 This algorithm uses the C++ standard library. LOST loads the image with Cairo https://www.cairographics.org/
 
+## References
+A description of the algorithm is available on page 3 of the [LOST paper](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=5531&context=smallsat). 
+
 ## Testing
 This algorithm is tested in `centroiders.cpp` through unit tests for various simple image inputs.

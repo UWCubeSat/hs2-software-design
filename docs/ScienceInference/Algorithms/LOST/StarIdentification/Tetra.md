@@ -52,7 +52,7 @@ Instances of `Tetra` may be passed the following flags when run from the command
 This algorithm uses the C++ standard library.
 
 ## References
-This algorithm is based on [TETRA: Star Identification with Hash Tables](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=3655&context=smallsat).
+This algorithm is based on [TETRA: Star Identification with Hash Tables](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=3655&context=smallsat). Pseudocode for the algorithm is available on page 4 of the [LOST paper](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=5531&context=smallsat). 
 
 ## Testing
 This algorithm is being evaluated and tested for latency and accuracy against simulated images generated with LOST's image generation pipeline. 

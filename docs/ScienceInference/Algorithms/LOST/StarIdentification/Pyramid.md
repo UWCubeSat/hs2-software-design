@@ -53,7 +53,7 @@ Instances of `Pyramid` may be passed the following flags when run from the comma
 This algorithm uses the C++ standard library.
 
 ## References
-This algorithm is based on [The Pyramid Star Identification Technique](https://onlinelibrary.wiley.com/doi/10.1002/j.2161-4296.2004.tb00349.x).
+This algorithm is based on [The Pyramid Star Identification Technique](https://onlinelibrary.wiley.com/doi/10.1002/j.2161-4296.2004.tb00349.x). Pseudocode for the algorithm is available on page 4 of the [LOST paper](https://digitalcommons.usu.edu/cgi/viewcontent.cgi?article=5531&context=smallsat). 
 
 ## Testing
 This algorithm is being evaluated and tested for latency and accuracy against simulated images generated with LOST's image generation pipeline. 
