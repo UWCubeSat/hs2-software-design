@@ -40,7 +40,7 @@ Instances of `CoG` may be passed the following flags when run from the command l
 | 3 | Filter Brightest | `--centroid-filter-brightest [Int]` | Keep only this many of the highest-`magnitude` stars. If used with Magnitude Filter, only stars passing both are kept | yes |
 
 ## Libraries
-This algorithm uses only the C++ standard library. LOST loads the image with Cairo https://www.cairographics.org/
+This algorithm uses the C++ standard library. LOST loads the image with Cairo https://www.cairographics.org/
 
 ## Testing
 This algorithm is tested in `centroiders.cpp` through unit tests for various simple image inputs.
