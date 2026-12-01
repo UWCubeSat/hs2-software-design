@@ -5,7 +5,7 @@
 This algorithm searches groups of four stars ("pyramids") for a unique match in a database of catalog star-pair angular distances.
 For each group, it first skips triangles likely to match the catalog by chance, based on the expected number of false stars and the angular tolerance. It then looks up catalog pairs matching all six inter-star angles within tolerance and rejects possible false matches. 
 Once exactly one catalog pyramid matches, the remaining stars are identified one at a time from their angles to two already identified stars.
-The algorithm gives up after 1000 pyramids.
+The algorithm gives up after a cutoff number of pyramids.
 
 `Pyramid` receives a list of at least four stars, the catalog, and a camera model, and outputs the catalog star matched to each identified star.
 

@@ -2,7 +2,7 @@
 
 `Tetra` is a star identification algorithm.
 
-This algorithm takes groups of four stars, calculates their six pairwise angular distances, and normalizes them into five scale-invariant edge ratios (since the largest is always 1). Then, it looks them up in a precomputed hash table of catalog star patterns. Groups of the highest-`magnitude` stars are tried first.
+This algorithm takes groups of four stars, calculates their six pairwise angular distances, and normalizes them into scale-invariant edge ratios. Then, it looks them up in a precomputed hash table of catalog star patterns. Groups of the highest-`magnitude` stars are tried first.
 Matching patterns are checked against the observed edge ratios, and a match is accepted only if exactly one catalog pattern passes.
 The four observed stars are then paired with the four catalog stars. Only those four stars are returned; the rest are not identified.
 
@@ -20,7 +20,7 @@ LOST runs centroiding, star identification, and attitude determination in one ca
 
 | Index | TypeEnum | Name |  Description | Optional | Flag |
 |-------|----------|------|--------------|----------|------|
-| 0 | `const unsigned char*` | database | Database containing a k-vector pair-distance table, generated with `lost database --kvector` | no | `database` |
+| 0 | `const unsigned char*` | database | Database containing a Tetra pattern table, generated with `lost database --tetra`. Its `--tetra-max-fov` should be at least the camera's field of view | no | `database` |
 | 1 | `Stars` (`std::vector<Star>`) | stars | Stars from the centroiding stage (e.g. `LOST::CoG`). At least 4 are required | no | |
 | 2 | `Catalog` | catalog | `std::vector<CatalogStar>`: the star catalog (currently using the Yale Bright Star Catalog) stored in the database. Each `CatalogStar` has `spatial` (`Vec3`, point on the unit sphere where the star lies), `magnitude`, and `name` (unique catalog number) | no | `database` |
 | 3 | `Camera` | camera | Camera model used to evaluate pixels | no | `--focal-length`, `--pixel-size`, `--fov` |
