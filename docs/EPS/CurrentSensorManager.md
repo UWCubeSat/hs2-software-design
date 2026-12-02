@@ -94,6 +94,75 @@ RUN
 
 Reference: [`INA3221Manager` (FeatherCdh)](https://github.com/UWCubeSat), [FPP flat state machines](https://github.com/nasa/fpp/blob/main/docs/users-guide/Defining-State-Machines.adoc)
 
+### 4.1 Sequence Diagram
+
+One `rateGroup2` tick, showing the I2C traffic in each state-machine state, the dispatch of a queued ground command after the tick, and `EPSApplication` pulling the cached state on its own thread. Drawn from `FlightComputer/Components/CurrentSensorManager/` in HS2-CDH. The PNG in `images/` is rendered from this block with `mmdc` (`@mermaid-js/mermaid-cli`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant RG as rateGroup2<br/>«active» Svc.ActiveRateGroup (1 Hz)
+    participant CD as cmdDisp<br/>«active» Svc.CommandDispatcher
+    participant C as currentSensorManager<br/>«queued» Eps.CurrentSensorManager
+    participant I2C as i2cDriver<br/>«passive» Drv.LinuxI2cDriver
+    participant EV as eventLogger / tlmChan<br/>(CdhCore)
+    participant EPS as epsApplication<br/>«active» Eps.EPSApplication
+
+    opt ground command arrives between ticks
+        CD-)C: cmdIn: CURRENT_SENSOR_SET_REG16(regAddr, mask)
+        Note over C: async command, queued until the next schedIn
+    end
+
+    RG->>+C: schedIn(context)
+    C->>C: stateMachine_sendSignal_tick()
+
+    alt state RESET
+        C-)EV: logOut: IcReset
+        C->>+I2C: busWrite(0x43, [CONFIGURATION 0x00, 0x80 0x00])
+        I2C-->>-C: I2cStatus (cached, checked next tick)
+        Note over C: → WAIT_RESET
+    else state WAIT_RESET
+        Note over C: settling tick, no bus traffic<br/>CHECK_RESET: busOk → CONFIGURE, else BusError → RESET
+    else state CONFIGURE
+        C->>+I2C: busWrite(0x43, [CONFIGURATION 0x00, 0x71 0x27])
+        I2C-->>-C: I2cStatus
+        opt I2C_OK
+            C-)EV: logOut: IcRunning
+        end
+        Note over C: CHECK_CONFIGURE: busOk → RUN, else BusError → RESET
+    else state RUN
+        loop CH1..CH3: BUS_VOLTAGE then SHUNT_VOLTAGE (6 reads)
+            C->>+I2C: busWriteRead(0x43, [reg], read 2 bytes, MSB first)
+            I2C-->>-C: I2cStatus + bytes
+            Note over C: stops at the first non-OK status
+        end
+        alt all reads I2C_OK
+            C->>C: mV = (raw >> 3) × 8, mA = (shunt/8) × 40 µV / Rshunt
+            C->>C: lock(), m_railState = RailState(...), unLock()
+            C-)EV: tlmOut: CH1/CH2/CH3_VOLTAGE, CH1/CH2/CH3_CURRENT
+            Note over C: CHECK_RUN: busOk → RUN
+        else bus error
+            C-)EV: logOut: BusError(status) (WARNING_HI, throttled)
+            Note over C: CHECK_RUN → RESET (self-heal)
+        end
+    end
+
+    loop doDispatch() until queue empty (max DISPATCH_BUDGET = 20)
+        Note over C: queued CURRENT_SENSOR_SET_REG16 runs here (read-modify-write)
+        C->>+I2C: busWriteRead(0x43, [reg], read 2 bytes)
+        I2C-->>-C: I2cStatus + current value
+        C->>+I2C: busWrite(0x43, [reg, current | mask])
+        I2C-->>-C: I2cStatus
+        C-)EV: logOut: RegisterWritten (or RegisterWriteError)
+        C-)CD: cmdResponseOut: OK (or EXECUTION_ERROR)
+    end
+    C-->>-RG: return
+
+    Note over EPS,C: independently, on epsApplication's own 1 Hz tick (its thread)
+    EPS->>+C: railStateGet() «guarded»
+    C-->>-EPS: RailState (cached copy from the last RUN tick)
+```
+
 ---
 
 ## 5. Notes
