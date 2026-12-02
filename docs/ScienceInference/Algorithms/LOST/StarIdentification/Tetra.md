@@ -2,7 +2,7 @@
 
 `Tetra` is a star identification algorithm.
 
-This algorithm takes groups of four stars, calculates their six pairwise angular distances, and normalizes them into scale-invariant edge ratios. Then, it looks them up in a precomputed hash table of catalog star patterns. Groups of the highest-`magnitude` stars are tried first.
+This algorithm takes groups of four stars, calculates their six pairwise distances, and normalizes them into scale-invariant edge ratios. Then, it looks them up in a precomputed hash table of catalog star patterns. Groups of the highest-`magnitude` stars are tried first.
 Matching patterns are checked against the observed edge ratios, and a match is accepted only if exactly one catalog pattern passes.
 The four observed stars are then paired with the four catalog stars. Only those four stars are returned; the rest are not identified.
 
