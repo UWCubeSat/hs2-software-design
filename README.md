@@ -26,68 +26,54 @@ python3 -m unittest discover -s tests -v
 GitHub Actions builds and tests the SDD for pushes and pull requests to `main`,
 and makes the PDF available as a workflow artifact.
 
-## Generate the command and telemetry handbooks
+## Generate the command and telemetry handbook
 
-The CDR handbook is reconstructed from the supplied HTML. Its recoverable table
-contents, entry descriptions, shared-frame definitions, and original source hash
-are stored in `ctl/handbook.json`. Generate a self-contained HTML handbook and
-row-oriented CSV with:
-
-```sh
-python3 ctl/generate_handbook.py ctl/handbook.json build/handbook
-```
-
-Open `build/handbook/index.html`. To import a replacement handbook export, run
-`python3 ctl/import_handbook.py /path/to/handbook.html ctl/handbook.json`, then
-review the resulting data and regenerate it. The importer validates the section
-layout, IDs, and table widths; it does not execute the HTML. The snapshot is a
-presentation-oriented reconstruction, **not an F Prime dictionary**: hidden
-source types, FPP files, packet definitions, and current flight behavior cannot
-be recovered reliably from the HTML. Captured framing, offsets, and descriptions
-may be provisional or outdated and need engineering review.
-
-For a separate view of the currently built flight topology, build HS2-FSW's
-FlightComputer deployment with `fprime-util generate` and `fprime-util build`:
+The CTL model is in `ctl/fpp/`. Its component definitions and IDs were
+reconstructed from the provided CDR handbook, including the framework entries in
+the handbook. The imported table layout, descriptions, shared frame definitions,
+and original source hash live in `ctl/handbook.json`. To build the dictionary and
+handbook locally:
 
 ```sh
-python3 ctl/build_ctl.py /path/to/HS2-FSW/build-artifacts/Linux/FlightComputer/dict/FlightComputerTopologyDictionary.json build/ctl-live
+python3 -m pip install fprime-fpp==3.3.0
+mkdir -p build/ctl-model
+fpp-check ctl/fpp/*.fpp
+fpp-to-dict -d build/ctl-model ctl/fpp/*.fpp
+python3 ctl/generate_handbook.py ctl/handbook.json build/handbook --dictionary build/ctl-model/CTLTopologyDictionary.json
 ```
 
-Open `build/ctl-live/index.html`. This view contains the actual topology dictionary,
-a catalog CSV, and entries from the built topology, including framework services.
-It does not include interfaces that are only in the CDR snapshot or that have not
-been instantiated. The two outputs have different sources and are not automatically
-merged; review discrepancies before using either for operations.
+Open `build/handbook/index.html`. The output includes HTML, CSV, the presentation
+data, and the generated FPP dictionary. The generator takes command, channel and
+event IDs from that dictionary and checks that names, argument names and types,
+command kinds, and event severities agree with the presentation data. If those
+other fields change, update both sources so the documented table fields and FPP
+definitions agree; CI fails on a mismatch.
+Frame fields, descriptions, displayed offsets, units, and formatting live in the
+presentation data because those are not fully described by FPP.
+
+**This is a reconstructed documentation model, not the flight deployment.** The
+HTML cannot recover original FPP types, topology wiring, telemetry update rules,
+or event format strings. In this model, unknown enum definitions are represented
+by integers, unknown composite telemetry by opaque byte arrays of the displayed
+size, and event formats and framework ports are placeholders. The placeholder
+framework configuration supports a standalone documentation dictionary; it is
+not a substitute for the real F Prime framework configuration. Verify the model,
+framing and offsets against flight software before using it operationally.
+
+To import another HTML export, `ctl/import_handbook.py` can recover its display
+data without executing the HTML. `ctl/reconstruct_fpp.py` can create a fresh model
+from that data in an empty directory. Review generated types, IDs and assumptions
+before replacing existing sources; these tools do not merge models or establish
+flight correctness.
 
 ## Publish to GitHub Pages
 
-The `Publish reviewed documentation` workflow builds the current SDD and checks
-out `UWCubeSat/HS2-FSW` `main` to build its FlightComputer dictionary. It
-publishes the PDF, the reconstructed CDR snapshot, and a separate current FlightComputer CTL (including its full source dictionary). Initially
-it runs only by manual dispatch on the software-design `main` branch. After the
-output has been reviewed for publication, setting the `PUBLISH_DOCUMENTATION`
-repository variable to `true` also enables publishing on pushes to `main`. No
-Pages site is enabled by this repository change alone.
+In repository settings, set **Pages → Build and deployment → Source** to
+**GitHub Actions**. After this workflow is merged, a push to `main` builds the SDD
+and the CTL model and deploys the generated site automatically. It can also be run
+manually from the **Publish documentation** workflow on `main`.
 
-To configure it:
-
-1. In repository settings, select **Pages → Build and deployment → GitHub Actions**.
-2. Add an Actions secret named `FSW_READ_TOKEN` with read-only contents access
-   to the private `UWCubeSat/HS2-FSW` and `UWCubeSat/VectorNav-SDK` repositories.
-   Other private recursive submodules also need read access. The default
-   `GITHUB_TOKEN` cannot read another private repository.
-3. Review the full SDD and both CTL outputs, CSVs, and dictionaries, including
-   star-tracker and other third-party material, against the relevant NDAs and
-   publication policies. Pages for this public repository is public.
-4. After the workflow is on `main`, run **Actions → Publish reviewed
-   documentation → Run workflow** on `main`. To publish on later `main` pushes,
-   add the repository Actions variable `PUBLISH_DOCUMENTATION` with value `true`.
-
-The workflow uses a freshly built dictionary from FSW `main`; rerun the review
-when the underlying code changes. It does not automatically publish on an FSW
-push. The PDF and CTL will be available at the Pages site under `sdd/` and
-`ctl/` for the CDR snapshot and `ctl-live/` for the current topology.
-
-The recovered snapshot itself contains star-tracker entries and lives in this
-public repository when committed and pushed, even if Pages is disabled. Review
-it under the relevant NDA before publishing the branch or making a public PR.
+The workflow uses only this repository and the public FPP compiler; it does not
+check out HS2-FSW or require a private repository token or custom variable. The
+website contains the SDD at `sdd/` and the handbook at `ctl/`. It reflects the
+CTL model in this repository and does not automatically track changes to FSW.

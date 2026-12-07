@@ -24,8 +24,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: quarto install chrome-headless-shell --no-prompt
+      - run: python -m pip install fprime-fpp==3.3.0
       - run: python -m unittest discover -s tests -v
-      - run: python ctl/generate_handbook.py ctl/handbook.json build/handbook
+      - name: Generate the CTL dictionary and handbook
+        run: |
+          mkdir -p build/ctl-model
+          fpp-check ctl/fpp/*.fpp
+          fpp-to-dict -d build/ctl-model ctl/fpp/*.fpp
+          python ctl/generate_handbook.py ctl/handbook.json build/handbook --dictionary build/ctl-model/CTLTopologyDictionary.json
       - run: python build_sdd.py
       - uses: actions/upload-artifact@v4
         with:
