@@ -1,0 +1,40 @@
+name: Build documentation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          tinytex: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: quarto install chrome-headless-shell --no-prompt
+      - run: python -m pip install fprime-fpp==3.3.0
+      - run: python -m unittest discover -s tests -v
+      - name: Generate the CTL dictionary and handbook
+        run: |
+          mkdir -p build/ctl-model
+          fpp-check ctl/fpp/*.fpp
+          fpp-to-dict -d build/ctl-model ctl/fpp/*.fpp
+          python ctl/generate_handbook.py ctl/handbook.json build/handbook --dictionary build/ctl-model/CTLTopologyDictionary.json
+      - run: python build_sdd.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: software-design-document
+          path: build/HS2-Software-Design-Document.pdf
+          if-no-files-found: error
