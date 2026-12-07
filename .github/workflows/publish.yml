@@ -1,0 +1,74 @@
+name: Publish reviewed documentation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.PUBLISH_DOCUMENTATION == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: docs
+      - uses: actions/checkout@v5
+        with:
+          repository: UWCubeSat/HS2-FSW
+          ref: main
+          path: fsw
+          token: ${{ secrets.FSW_READ_TOKEN }}
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          tinytex: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: quarto install chrome-headless-shell --no-prompt
+      - name: Build SDD
+        run: python docs/build_sdd.py
+      - name: Build FlightComputer dictionary
+        working-directory: fsw
+        run: |
+          python -m pip install -r requirements.txt
+          fprime-util generate
+          fprime-util build
+      - name: Build site
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/sdd
+          cp docs/build/HS2-Software-Design-Document.pdf site/sdd/
+          python docs/ctl/generate_handbook.py docs/ctl/handbook.json site/ctl
+          python docs/ctl/build_ctl.py fsw/build-artifacts/*/FlightComputer/dict/FlightComputerTopologyDictionary.json site/ctl-live
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HS2 Software Documentation</title></head>
+          <body><main><h1>HS2 Software Documentation</h1><ul><li><a href="sdd/HS2-Software-Design-Document.pdf">Software design document (PDF)</a></li><li><a href="ctl/">CDR command and telemetry handbook (snapshot)</a></li><li><a href="ctl-live/">FlightComputer command and telemetry list (current FSW main)</a></li></ul></main></body></html>
+          HTML
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

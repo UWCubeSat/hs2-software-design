@@ -1,0 +1,89 @@
+project:
+  type: book
+  output-dir: build
+
+book:
+  title: "HuskySat-2 Software Design Document"
+  output-file: "HS2-Software-Design-Document"
+  chapters:
+    - index.md
+    - docs/Reference/Introduction/ArchitectureOverview.md
+    - docs/Reference/Introduction/FprimeContext.md
+
+    - part: "Level 4 - System Services and Control Layer"
+      chapters:
+        - docs/Core/SatStateMachine.md
+        - docs/Core/HardwareResetManager.md
+        - docs/Core/PostSeparationDelays.md
+        - docs/Reference/Fprime/CmdDispatcher.md
+        - docs/Reference/Fprime/ProvidedSystemServices.md
+        - docs/Reference/Fprime/FatalHandler.md
+
+    - part: "Level 3 - Application Layer"
+      chapters:
+        - docs/Reference/Layer3/ApplicationLayer.md
+
+    - part: "Science Software Integration"
+      chapters:
+        - docs/ScienceInference/Algorithms/Integration.md
+
+    - part: "LOST"
+      chapters:
+        - docs/ScienceInference/Algorithms/LOST/Overview.md
+        - docs/ScienceInference/Algorithms/LOST/Centroiding/CoG.md
+        - docs/ScienceInference/Algorithms/LOST/StarIdentification/Pyramid.md
+        - docs/ScienceInference/Algorithms/LOST/StarIdentification/Tetra.md
+        - docs/ScienceInference/Algorithms/LOST/AttitudeDetermination/DavenportQMethod.md
+        - docs/ScienceInference/Algorithms/LOST/AttitudeDetermination/QUEST.md
+        - docs/ScienceInference/Algorithms/LOST/AttitudeDetermination/TRIAD.md
+
+    - part: "FOUND"
+      chapters:
+        - docs/ScienceInference/Algorithms/FOUND/Overview.md
+        - docs/ScienceInference/Algorithms/FOUND/EdgeDetection/SobelEdgeDetection.md
+        - docs/ScienceInference/Algorithms/FOUND/PositionDetermination/CRA.md
+
+    - part: "Level 2 - Hardware Managers"
+      chapters:
+        - docs/Reference/Layer2/HardwareManagers.md
+
+    - part: "Level 1 - Drivers"
+      chapters:
+        - docs/Reference/OSAL/OsalAndLinux.md
+        - docs/Drivers/LinuxPwmDriver.md
+        - docs/Reference/Drivers/LinuxUartDriver.md
+        - docs/Reference/Drivers/LinuxI2cDriver.md
+        - docs/Reference/Drivers/LinuxSpiDriver.md
+        - docs/Reference/Drivers/LinuxGpioDriver.md
+
+    - part: "Appendix"
+      chapters:
+        - docs/Reference/Introduction/HardwarePlatformInventory.md
+        - docs/Reference/Introduction/RadiationToleranceAndStorage.md
+        - docs/Reference/Introduction/VerificationAndTestPlan.md
+        - docs/Reference/Introduction/SoftwareDevelopmentProcess.md
+        - docs/Reference/Introduction/RevisionHistory.md
+        - docs/Reference/Introduction/Acronyms.md
+
+    - docs/Reference/References.md
+
+format:
+  pdf:
+    pdf-engine: lualatex
+    include-in-header: latex/preamble.tex
+    resource-path:
+      - .
+      - docs/Comms
+    toc: true
+    toc-title: "Table of Contents"
+    toc-depth: 3
+    number-sections: true
+    mermaid-format: png
+    papersize: letter
+    fontsize: 10pt
+    geometry: margin=0.65in
+    colorlinks: true
+    linkcolor: black
+    urlcolor: blue
+    citecolor: black
+    filecolor: black
