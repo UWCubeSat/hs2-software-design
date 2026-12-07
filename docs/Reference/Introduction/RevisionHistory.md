@@ -18,6 +18,10 @@ The project history identifies an initial LaTeX version of the SDD authored by *
 | September 11–15, 2026 | Senuka Liyanage; Eleanor Marso; Mahir Emran | Integrated the latest Science Inference, Thermal, Camera, StarTracker, SatStateMachine, and ADCS application updates, including state diagrams, table fixes, Kalman-filter material, and the ADCS topology diagram. |
 | September 16, 2026 | Senuka Liyanage; Mahir Emran | Integrated the latest Data Collection, Camera Manager, and Science Application changes from `main`; standardized the component name as `ScienceApplication`, resolved the file-name conflict, and aligned the merged content with the current SDD structure. |
 | September 16, 2026 (diagram update) | Mahir Emran | Replaced the high-level, payload, and thermal topology figures; added communications and EPS topology figures; documented PAY/ADCS ActiveRateGroup phase offsets; and clarified the 10 Hz, 1 Hz, and 0.1 Hz rate-group assignments. |
+| October 17–18, 2026 | Henry Adams | Updated the CurrentSensorManager SDD to reflect its implementation and integrated the current-sensor documentation changes. |
 | October 20, 2026 | Mahir Emran | Converted the document sources to Markdown and added a Python build entry point that generates temporary Quarto files, preserves diagram rendering and PDF formatting, and cleans up build intermediates. |
+| November 14–15, 2026 | Senuka Liyanage | Added and refined the FOUND edge-detection and position-determination documentation, including Sobel edge detection, CRA, algorithm templates, and algorithm enumerations. |
+| December 1, 2026 | Alice Fu | Added LOST centroiding, star-identification, and attitude-determination algorithm documentation, including CoG, Pyramid, Tetra, DQM, QUEST, and TRIAD. |
+| December 6, 2026 | Mahir Emran | Integrated the latest `main` documentation into the PDF build; added LOST and FOUND integration, storage and boot recovery, and post-separation delay sections; and prepared the SDD and CTL build and publishing workflows. |
 
 The current PDF build also includes document-structure, formatting, and compilation fixes maintained on the SDD build branch.
